@@ -175,3 +175,7 @@ deliberately near-identical to the CUDA Runtime API.
 (planned) covers inference via TensorRT, a separate, C++-object-shaped
 API needing its own hand-written shim design, not a reuse of this
 package's binding style.
+
+## License
+
+MIT
