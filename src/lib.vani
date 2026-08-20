@@ -50,6 +50,17 @@ extern "C" fn cuda_malloc(out_ptr: mut ref i64, size_bytes: i64) -> i32;
 // Frees a device allocation returned by cuda_malloc.
 extern "C" fn cuda_free(ptr: i64) -> i32;
 
+// Stream-ordered allocation -- the current (CUDA 11.2+, standard by
+// 2026) recommended pattern over plain cuda_malloc/cuda_free for any
+// allocation inside a hot loop or pipeline: allocation/free become
+// ordinary stream operations, pooled and reused by the driver instead
+// of round-tripping through the OS allocator on every call. `stream`
+// of 0 uses the default stream. Requires a GPU + driver supporting
+// the stream-ordered memory pool feature -- see README.md's "Target
+// generation, no backward compatibility" section.
+extern "C" fn cuda_malloc_async(out_ptr: mut ref i64, size_bytes: i64, stream: i64) -> i32;
+extern "C" fn cuda_free_async(ptr: i64, stream: i64) -> i32;
+
 // Sets `n_bytes` of device memory (starting at `ptr`) to `value`
 // (only the low byte of `value` is used, matching C's memset).
 extern "C" fn cuda_memset(ptr: i64, value: i32, n_bytes: i64) -> i32;

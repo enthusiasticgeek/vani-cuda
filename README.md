@@ -5,6 +5,31 @@ Host-side CUDA Runtime API bindings for the
 `extern "C"` FFI. Allocate device memory, copy data to/from the GPU,
 launch kernels, and manage streams/events from vāṇी source.
 
+## Target generation, no backward compatibility
+
+This package targets **2026-era CUDA Toolkits and NVIDIA GPUs, full
+stop** -- there is no attempt to support older CUDA releases or
+compatibility shims for legacy behavior. Concretely:
+
+- Memory management includes the stream-ordered async allocator
+  (`cuda_malloc_async`/`cuda_free_async`, wrapping
+  `cudaMallocAsync`/`cudaFreeAsync`), the current recommended pattern
+  for any allocation inside a hot loop or pipeline -- not just the
+  older synchronous `cuda_malloc`/`cuda_free`. The async pair requires
+  a GPU and driver that support the stream-ordered memory pool feature.
+- `deserializeCudaEngine`-style plugin-factory-era API shapes,
+  `cudaLaunchKernel`'s pre-templated-argument forms, and other
+  historical CUDA API wrinkles are not considered at all -- this
+  binds today's stable surface as-is.
+
+**Older GPUs may or may not work.** Nothing here deliberately excludes
+older hardware, but nothing was written to specifically support it
+either -- if a function in this package needs a driver/hardware
+feature your GPU or CUDA installation predates, it will fail at the
+call site with whatever error the CUDA Runtime itself returns (check
+`cuda_error_string`), not a friendly "unsupported" message from this
+package. There is no compatibility layer and none is planned.
+
 ## Hardware verification status — read this first
 
 **This package was written from CUDA's documented, stable Runtime API
@@ -54,7 +79,7 @@ vāṇी cannot emit code for itself.
 | Category | Functions |
 |---|---|
 | Device management | `cuda_device_count`, `cuda_set_device`, `cuda_device_synchronize`, `cuda_get_last_error`, `cuda_error_string` |
-| Memory | `cuda_malloc`, `cuda_free`, `cuda_memset`, `cuda_memcpy_{h2d,d2h,d2d}_{i64,f64}` |
+| Memory | `cuda_malloc`, `cuda_free`, `cuda_malloc_async`, `cuda_free_async`, `cuda_memset`, `cuda_memcpy_{h2d,d2h,d2d}_{i64,f64}` |
 | Streams | `cuda_stream_create`, `cuda_stream_destroy`, `cuda_stream_synchronize` |
 | Events | `cuda_event_create`, `cuda_event_destroy`, `cuda_event_record`, `cuda_event_synchronize`, `cuda_event_elapsed_time` |
 | Generic kernel launch | `cuda_launch_kernel` (wraps `cudaLaunchKernel`, not the `<<<...>>>` CUDA C++ syntax) |

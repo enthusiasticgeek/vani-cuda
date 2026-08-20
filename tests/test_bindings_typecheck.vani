@@ -49,6 +49,12 @@ fn main() -> i64 {
   let rc6: i32 = cuda_free(dptr);
   print "cuda_free rc:", rc6;
 
+  // Stream-ordered async allocation on the default stream.
+  let dptr_async: i64 = 0;
+  let rc6a: i32 = cuda_malloc_async(mut ref dptr_async, 24, 0);
+  let rc6b: i32 = cuda_free_async(dptr_async, 0);
+  print "cuda_malloc_async/cuda_free_async rcs:", rc6a, rc6b;
+
   // Same shape for f64.
   let dptr_f: i64 = 0;
   let rc7: i32 = cuda_malloc(mut ref dptr_f, 16);   // 2 * sizeof(f64)

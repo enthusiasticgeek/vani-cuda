@@ -2,7 +2,9 @@
 
 > Scoped in [kosh-index/ROADMAP.md](https://github.com/enthusiasticgeek/kosh-index/blob/main/ROADMAP.md#planned-hardware-acceleration-tier-scoped-2026-08-17-not-started)
 > 2026-08-17, implementation started 2026-08-20. First FFI-based Kosh
-> package -- see README.md's "Hardware verification status" before
+> package. Targets 2026-era CUDA/GPU generations only, no backward
+> compatibility -- see README.md's "Target generation, no backward
+> compatibility" and "Hardware verification status" sections before
 > relying on anything here.
 
 ---
@@ -13,8 +15,13 @@
 - [x] `cuda_device_count`, `cuda_set_device`
 - [x] `cuda_device_synchronize`, `cuda_get_last_error`, `cuda_error_string`
 
-### Memory management (9 functions)
+### Memory management (11 functions)
 - [x] `cuda_malloc`, `cuda_free`, `cuda_memset`
+- [x] `cuda_malloc_async`, `cuda_free_async` — stream-ordered
+      allocation, the current (CUDA 11.2+, standard by 2026)
+      recommended pattern for hot-loop/pipeline allocation; added
+      2026-08-20 per explicit "no backward compatibility, target
+      2026+" direction
 - [x] `cuda_memcpy_{h2d,d2h,d2d}_i64` (3 functions)
 - [x] `cuda_memcpy_{h2d,d2h,d2d}_f64` (3 functions)
 
@@ -44,7 +51,7 @@
 - [x] `cuda_check` — turns an error code into `""` (success) or
       `cuda_error_string`'s message
 
-**Total: 30 vāṇी-facing functions across 6 categories.**
+**Total: 32 vāṇी-facing functions across 6 categories.**
 
 ### Validation performed
 - [x] Every declaration in `src/lib.vani` passes `vanic check`

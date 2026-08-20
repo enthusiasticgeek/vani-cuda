@@ -74,6 +74,27 @@ int32_t cuda_free(int64_t ptr) {
   return (int32_t)cudaFree((void *)(intptr_t)ptr);
 }
 
+// Stream-ordered allocation -- the current (CUDA 11.2+, standard by
+// 2026) recommended pattern over plain cuda_malloc/cuda_free for any
+// allocation inside a hot loop or pipeline: allocation/free become
+// ordinary stream operations (like a kernel launch or memcpy),
+// pooled and reused by the driver instead of round-tripping through
+// the OS allocator on every call. `stream` of 0 uses the default
+// stream. Requires a GPU + driver that supports the stream-ordered
+// memory pool feature (see README.md's "Target generation" note --
+// older GPUs/drivers may not support this and will fail at the call
+// site, not silently fall back to synchronous allocation).
+int32_t cuda_malloc_async(int64_t *out_ptr, int64_t size_bytes, int64_t stream) {
+  void *p = 0;
+  cudaError_t err = cudaMallocAsync(&p, (size_t)size_bytes, (cudaStream_t)(intptr_t)stream);
+  *out_ptr = (int64_t)(intptr_t)p;
+  return (int32_t)err;
+}
+
+int32_t cuda_free_async(int64_t ptr, int64_t stream) {
+  return (int32_t)cudaFreeAsync((void *)(intptr_t)ptr, (cudaStream_t)(intptr_t)stream);
+}
+
 int32_t cuda_memset(int64_t ptr, int32_t value, int64_t n_bytes) {
   return (int32_t)cudaMemset((void *)(intptr_t)ptr, (int)value, (size_t)n_bytes);
 }
