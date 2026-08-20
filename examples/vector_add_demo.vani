@@ -1,0 +1,60 @@
+// End-to-end example: allocate two input arrays and one output array
+// on the GPU, upload data, launch the vector_add starter kernel,
+// download the result, and check it. Build with:
+//
+//   nvcc -c ../kernels/vector_add.cu -o vector_add.o
+//   vanic build vector_add_demo.vani --backend=c \
+//     --link-with ../shims/vani_cuda_shim.c --link-with vector_add.o \
+//     -lcudart -o vector_add_demo
+//
+// UNVERIFIED ON REAL HARDWARE -- see README.md's "Hardware
+// verification status". This file type-checks; it has not been run.
+
+use "../src/lib.vani";
+
+fn check(rc: i32, step: Str) -> i64 {
+  if rc != 0 {
+    let msg: OwnedStr = ("error at " + step) + (": " + cuda_check(rc));
+    eprint msg;
+    return 1;
+  }
+  return 0;
+}
+
+fn main() -> i64 {
+  let n: i64 = 5;
+  let bytes: i64 = n * 8;   // 8 bytes per f64 element
+
+  let a_host: Vec<f64> = vec(1.0, 2.0, 3.0, 4.0, 5.0);
+  let b_host: Vec<f64> = vec(10.0, 20.0, 30.0, 40.0, 50.0);
+  let c_host: Vec<f64> = vec(0.0, 0.0, 0.0, 0.0, 0.0);
+
+  let a_dev: i64 = 0;
+  let b_dev: i64 = 0;
+  let c_dev: i64 = 0;
+
+  if check(cuda_malloc(mut ref a_dev, bytes), "cuda_malloc a") != 0 { return 1; }
+  if check(cuda_malloc(mut ref b_dev, bytes), "cuda_malloc b") != 0 { return 1; }
+  if check(cuda_malloc(mut ref c_dev, bytes), "cuda_malloc c") != 0 { return 1; }
+
+  if check(cuda_memcpy_h2d_f64(a_dev, ref a_host, n), "h2d a") != 0 { return 1; }
+  if check(cuda_memcpy_h2d_f64(b_dev, ref b_host, n), "h2d b") != 0 { return 1; }
+
+  if check(vc_launch_vector_add(a_dev, b_dev, c_dev, n), "launch vector_add") != 0 { return 1; }
+  if check(cuda_device_synchronize(), "device_synchronize") != 0 { return 1; }
+
+  if check(cuda_memcpy_d2h_f64(mut ref c_host, c_dev, n), "d2h c") != 0 { return 1; }
+
+  let _ = cuda_free(a_dev);
+  let _ = cuda_free(b_dev);
+  let _ = cuda_free(c_dev);
+
+  // Expect: 11, 22, 33, 44, 55
+  let i: i64 = 0;
+  while i < n {
+    print "c[i] where i =", i, "-> value:", c_host[i];
+    i = i + 1;
+  }
+
+  return 0;
+}

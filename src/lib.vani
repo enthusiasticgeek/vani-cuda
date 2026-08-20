@@ -1,0 +1,142 @@
+// vani-cuda: host-side CUDA Runtime API bindings via extern "C" FFI.
+//
+// Every function here is a thin `extern "C" fn` declaration against
+// shims/vani_cuda_shim.c -- vāṇी itself never emits GPU device code
+// (no PTX backend exists or is planned); this package supplies the
+// HOST-side orchestration (allocate, copy, launch, synchronize,
+// free), never the device-side math. See README.md for the full
+// design rationale, the args-array convention for cuda_launch_kernel,
+// and -- important -- this package's hardware-verification status
+// (compiled-clean only; no NVIDIA GPU was available to run on while
+// writing it).
+//
+// Device pointers, CUDA streams, and CUDA events all cross the vāṇी
+// boundary as an opaque i64 handle -- never a raw pointer type (v1's
+// FFI ABI doesn't carry *const T/*mut T across extern "C" fn calls at
+// all). Treat these i64 values as opaque: don't do arithmetic on
+// them, don't assume anything about their numeric value, just pass
+// them back to the function that's supposed to consume them.
+//
+// Every function returns cudaError_t translated to a plain i32 --
+// 0 means cudaSuccess; a nonzero value should be passed to
+// cuda_error_string() for a human-readable message.
+
+// ---- Device management -----------------------------------------------
+
+// Writes the number of CUDA-capable devices into `out_count`.
+extern "C" fn cuda_device_count(out_count: mut ref i64) -> i32;
+
+// Selects which GPU subsequent calls on this thread target (0-indexed).
+extern "C" fn cuda_set_device(device: i32) -> i32;
+
+// Blocks the host until every preceding CUDA call on the default
+// stream (or every stream, if none was specified) has completed.
+extern "C" fn cuda_device_synchronize() -> i32;
+
+// Returns and clears the last error from an asynchronous CUDA call
+// (kernel launches report errors here, not at the launch call site).
+extern "C" fn cuda_get_last_error() -> i32;
+
+// A human-readable message for an error code returned by any
+// function in this package.
+extern "C" fn cuda_error_string(err: i32) -> Str;
+
+// ---- Memory management --------------------------------------------------
+
+// Allocates `size_bytes` of device memory; writes the device pointer
+// (as an opaque i64 handle) into `out_ptr`.
+extern "C" fn cuda_malloc(out_ptr: mut ref i64, size_bytes: i64) -> i32;
+
+// Frees a device allocation returned by cuda_malloc.
+extern "C" fn cuda_free(ptr: i64) -> i32;
+
+// Sets `n_bytes` of device memory (starting at `ptr`) to `value`
+// (only the low byte of `value` is used, matching C's memset).
+extern "C" fn cuda_memset(ptr: i64, value: i32, n_bytes: i64) -> i32;
+
+// Host -> Device / Device -> Host / Device -> Device copies, one pair
+// of functions per element type this package supports (i64, f64).
+// `n_elements` is a COUNT, not a byte size -- the shim multiplies by
+// the element's size internally.
+extern "C" fn cuda_memcpy_h2d_i64(dst_device: i64, src_host: ref Vec<i64>, n_elements: i64) -> i32;
+extern "C" fn cuda_memcpy_d2h_i64(dst_host: mut ref Vec<i64>, src_device: i64, n_elements: i64) -> i32;
+extern "C" fn cuda_memcpy_d2d_i64(dst_device: i64, src_device: i64, n_elements: i64) -> i32;
+
+extern "C" fn cuda_memcpy_h2d_f64(dst_device: i64, src_host: ref Vec<f64>, n_elements: i64) -> i32;
+extern "C" fn cuda_memcpy_d2h_f64(dst_host: mut ref Vec<f64>, src_device: i64, n_elements: i64) -> i32;
+extern "C" fn cuda_memcpy_d2d_f64(dst_device: i64, src_device: i64, n_elements: i64) -> i32;
+
+// ---- Streams: independent, potentially-concurrent command queues ------
+
+// Creates a new stream; writes its opaque handle into `out_stream`.
+extern "C" fn cuda_stream_create(out_stream: mut ref i64) -> i32;
+extern "C" fn cuda_stream_destroy(stream: i64) -> i32;
+extern "C" fn cuda_stream_synchronize(stream: i64) -> i32;
+
+// ---- Events: GPU-side timestamps, used to measure elapsed device time -
+
+extern "C" fn cuda_event_create(out_event: mut ref i64) -> i32;
+extern "C" fn cuda_event_destroy(event: i64) -> i32;
+
+// `stream` of 0 means the default stream.
+extern "C" fn cuda_event_record(event: i64, stream: i64) -> i32;
+extern "C" fn cuda_event_synchronize(event: i64) -> i32;
+
+// Elapsed device time between two recorded, already-synchronized
+// events, in milliseconds.
+extern "C" fn cuda_event_elapsed_time(out_ms: mut ref f64, start_event: i64, end_event: i64) -> i32;
+
+// ---- Generic kernel launch --------------------------------------------
+
+// Launches a `__global__` kernel via cudaLaunchKernel (the plain-C-ABI
+// Runtime API path, not the `<<<...>>>` CUDA C++ syntax). `func_ptr`
+// is the kernel's function pointer as an i64 -- vāṇी cannot itself
+// address device code, so this always comes from a small C/CUDA
+// helper (see kernels/*.cu's *_func_ptr() pattern). `args_ptr` is a
+// `void**` (an array of pointers, one per kernel parameter, each
+// pointing at that parameter's value), also as an i64 -- see
+// README.md's "Building the args array" section for exactly how to
+// construct one from vāṇी. `shared_mem` is the dynamic shared-memory
+// byte count (0 if unused). `stream` of 0 means the default stream.
+extern "C" fn cuda_launch_kernel(
+  func_ptr: i64,
+  grid_x: i32, grid_y: i32, grid_z: i32,
+  block_x: i32, block_y: i32, block_z: i32,
+  args_ptr: i64, shared_mem: i64, stream: i64
+) -> i32;
+
+// ---- Starter kernels: vector add, SAXPY, naive matmul -----------------
+//
+// Each starter kernel ships with BOTH a raw cuda_launch_kernel path
+// (via its own *_func_ptr() getter, exercising the generic launch
+// binding above end-to-end) AND a convenience wrapper below that
+// builds the args array internally, so callers don't have to unless
+// they're bringing their own kernel. See kernels/ for the .cu source.
+
+extern "C" fn vc_vector_add_func_ptr() -> i64;
+extern "C" fn vc_launch_vector_add(a: i64, b: i64, c: i64, n: i64) -> i32;
+
+extern "C" fn vc_saxpy_func_ptr() -> i64;
+extern "C" fn vc_launch_saxpy(alpha: f32, x: i64, y: i64, n: i64) -> i32;
+
+extern "C" fn vc_matmul_naive_func_ptr() -> i64;
+// A is m x k, B is k x n, C is m x n (row-major, f64 elements).
+extern "C" fn vc_launch_matmul_naive(a: i64, b: i64, c: i64, m: i64, k: i64, n: i64) -> i32;
+
+// ---- Convenience: a Result-flavored wrapper for the common check ------
+
+// `cuda_malloc`/`cuda_memcpy_*`/etc. all return a raw i32 error code
+// (0 = success) rather than a vāṇी `Result`, matching the rest of
+// this package's "thin, uniform wrapper" design and this ecosystem's
+// existing FFI convention (see 09_ffi.md: "The FFI bridge is usually
+// a thin vāṇī wrapper around the C call that converts [it] into a
+// Result variant. You write the wrapper once."). This is that one
+// wrapper -- turn any of the i32 codes above into a message, or "" on
+// success, so a caller doesn't have to remember cuda_error_string's
+// exact name at every call site.
+fn cuda_check(err: i32) -> OwnedStr {
+  if err == 0 {
+    return "" + "";
+  }
+  return cuda_error_string(err) + "";
+}

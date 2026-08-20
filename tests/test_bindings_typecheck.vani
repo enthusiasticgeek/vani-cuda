@@ -1,0 +1,99 @@
+// Exercises every binding this package declares, so `vanic check`
+// validates the full FFI surface's syntax and types compile cleanly.
+//
+// IMPORTANT: this file type-checks only. It is NOT run as part of
+// CI and will NOT execute correctly without (a) a machine with an
+// NVIDIA GPU + CUDA Toolkit installed, (b) building with
+// `vanic build --link-with shims/vani_cuda_shim.c -lcudart`, and
+// (c) also compiling kernels/*.cu with `nvcc` and linking the
+// resulting object in too (see README.md's "Building and testing"
+// section for the exact commands -- none of this repo's automated
+// checks attempt real execution, since no such machine exists in
+// this development environment).
+//
+// Run just the type-check with:
+//   vanic check tests/test_bindings_typecheck.vani
+
+use "../src/lib.vani";
+
+fn main() -> i64 {
+  let device_count: i64 = 0;
+  let rc0: i32 = cuda_device_count(mut ref device_count);
+  print "cuda_device_count rc:", rc0, "count:", device_count;
+
+  let rc1: i32 = cuda_set_device(0);
+  print "cuda_set_device rc:", rc1;
+
+  let msg: OwnedStr = cuda_check(rc1);
+  print "cuda_check:", msg;
+
+  let err_str: Str = cuda_error_string(rc1);
+  print "cuda_error_string:", err_str;
+
+  // Memory: allocate 3 i64s on device, upload, download, free.
+  let dptr: i64 = 0;
+  let rc2: i32 = cuda_malloc(mut ref dptr, 24);   // 3 * sizeof(i64)
+  print "cuda_malloc rc:", rc2;
+
+  let host_in: Vec<i64> = vec(10, 20, 30);
+  let rc3: i32 = cuda_memcpy_h2d_i64(dptr, ref host_in, 3);
+  print "cuda_memcpy_h2d_i64 rc:", rc3;
+
+  let host_out: Vec<i64> = vec(0, 0, 0);
+  let rc4: i32 = cuda_memcpy_d2h_i64(mut ref host_out, dptr, 3);
+  print "cuda_memcpy_d2h_i64 rc:", rc4;
+
+  let rc5: i32 = cuda_memset(dptr, 0, 24);
+  print "cuda_memset rc:", rc5;
+
+  let rc6: i32 = cuda_free(dptr);
+  print "cuda_free rc:", rc6;
+
+  // Same shape for f64.
+  let dptr_f: i64 = 0;
+  let rc7: i32 = cuda_malloc(mut ref dptr_f, 16);   // 2 * sizeof(f64)
+  let host_in_f: Vec<f64> = vec(1.5, 2.5);
+  let rc8: i32 = cuda_memcpy_h2d_f64(dptr_f, ref host_in_f, 2);
+  let host_out_f: Vec<f64> = vec(0.0, 0.0);
+  let rc9: i32 = cuda_memcpy_d2h_f64(mut ref host_out_f, dptr_f, 2);
+  let rc10: i32 = cuda_free(dptr_f);
+  print "f64 round trip rcs:", rc7, rc8, rc9, rc10;
+
+  // Streams.
+  let stream: i64 = 0;
+  let rc11: i32 = cuda_stream_create(mut ref stream);
+  let rc12: i32 = cuda_stream_synchronize(stream);
+  let rc13: i32 = cuda_stream_destroy(stream);
+  print "stream rcs:", rc11, rc12, rc13;
+
+  // Events + elapsed time.
+  let ev_start: i64 = 0;
+  let ev_end: i64 = 0;
+  let rc14: i32 = cuda_event_create(mut ref ev_start);
+  let rc15: i32 = cuda_event_create(mut ref ev_end);
+  let rc16: i32 = cuda_event_record(ev_start, 0);
+  let rc17: i32 = cuda_event_record(ev_end, 0);
+  let rc18: i32 = cuda_event_synchronize(ev_end);
+  let elapsed_ms: f64 = 0.0;
+  let rc19: i32 = cuda_event_elapsed_time(mut ref elapsed_ms, ev_start, ev_end);
+  let rc20: i32 = cuda_event_destroy(ev_start);
+  let rc21: i32 = cuda_event_destroy(ev_end);
+  print "event rcs:", rc14, rc15, rc16, rc17, rc18, rc19, rc20, rc21, "elapsed_ms:", elapsed_ms;
+
+  // Generic kernel launch (illustrative -- args_ptr=0 would fail for
+  // real, this only exercises the signature).
+  let kernel_fn: i64 = vc_vector_add_func_ptr();
+  let rc22: i32 = cuda_launch_kernel(kernel_fn, 1, 1, 1, 1, 1, 1, 0, 0, 0);
+  print "generic launch rc:", rc22, "kernel_fn:", kernel_fn;
+
+  // Starter-kernel convenience wrappers.
+  let a: i64 = 0;
+  let b: i64 = 0;
+  let c: i64 = 0;
+  let rc23: i32 = vc_launch_vector_add(a, b, c, 0);
+  let rc24: i32 = vc_launch_saxpy(2.0, a, b, 0);
+  let rc25: i32 = vc_launch_matmul_naive(a, b, c, 0, 0, 0);
+  print "starter kernel rcs:", rc23, rc24, rc25;
+
+  return 0;
+}
