@@ -96,6 +96,15 @@ extern "C" fn cuda_memcpy_h2d_f64(dst_device: i64, src_host: ref Vec<f64>, n_ele
 extern "C" fn cuda_memcpy_d2h_f64(dst_host: mut ref Vec<f64>, src_device: i64, n_elements: i64) -> i32;
 extern "C" fn cuda_memcpy_d2d_f64(dst_device: i64, src_device: i64, n_elements: i64) -> i32;
 
+// f32 (float) variants -- the dtype most GPU-accelerated ML workloads
+// actually use (TensorRT models very much included; see
+// vani-tensorrt). Added 2026-08-20 after the f64-only original
+// release left no way to move real typed data for an f32 tensor
+// across this boundary.
+extern "C" fn cuda_memcpy_h2d_f32(dst_device: i64, src_host: ref Vec<f32>, n_elements: i64) -> i32;
+extern "C" fn cuda_memcpy_d2h_f32(dst_host: mut ref Vec<f32>, src_device: i64, n_elements: i64) -> i32;
+extern "C" fn cuda_memcpy_d2d_f32(dst_device: i64, src_device: i64, n_elements: i64) -> i32;
+
 // ---- Streams: independent, potentially-concurrent command queues ------
 
 // Creates a new stream; writes its opaque handle into `out_stream`.

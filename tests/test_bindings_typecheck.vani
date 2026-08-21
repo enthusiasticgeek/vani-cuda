@@ -68,6 +68,19 @@ fn main() -> i64 {
   let rc10: i32 = cuda_free(dptr_f);
   print "f64 round trip rcs:", rc7, rc8, rc9, rc10;
 
+  // Same shape for f32 -- the dtype TensorRT tensors actually use.
+  let dptr_f32: i64 = 0;
+  let rc11f: i32 = cuda_malloc(mut ref dptr_f32, 8);   // 2 * sizeof(f32)
+  let f32a: f32 = 1.5;
+  let f32b: f32 = 2.5;
+  let host_in_f32: Vec<f32> = vec(f32a, f32b);
+  let rc12f: i32 = cuda_memcpy_h2d_f32(dptr_f32, ref host_in_f32, 2);
+  let f32z: f32 = 0.0;
+  let host_out_f32: Vec<f32> = vec(f32z, f32z);
+  let rc13f: i32 = cuda_memcpy_d2h_f32(mut ref host_out_f32, dptr_f32, 2);
+  let rc14f: i32 = cuda_free(dptr_f32);
+  print "f32 round trip rcs:", rc11f, rc12f, rc13f, rc14f;
+
   // Streams.
   let stream: i64 = 0;
   let rc11: i32 = cuda_stream_create(mut ref stream);

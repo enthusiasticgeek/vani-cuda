@@ -192,6 +192,31 @@ int32_t cuda_memcpy_d2d_f64(int64_t dst_device, int64_t src_device, int64_t n_el
                               cudaMemcpyDeviceToDevice);
 }
 
+// Host -> Device, element type f32 (float, 4 bytes/element) -- the
+// dtype most GPU-accelerated ML workloads actually use (TensorRT
+// models very much included; see vani-tensorrt). Added 2026-08-20
+// after the f64-only original release left no way to move real typed
+// data for an f32 tensor across this boundary.
+int32_t cuda_memcpy_h2d_f32(int64_t dst_device, const float *src_host, int64_t n_elements) {
+  return (int32_t)cudaMemcpy((void *)(intptr_t)dst_device, src_host,
+                              (size_t)n_elements * sizeof(float),
+                              cudaMemcpyHostToDevice);
+}
+
+// Device -> Host, element type f32.
+int32_t cuda_memcpy_d2h_f32(float *dst_host, int64_t src_device, int64_t n_elements) {
+  return (int32_t)cudaMemcpy(dst_host, (const void *)(intptr_t)src_device,
+                              (size_t)n_elements * sizeof(float),
+                              cudaMemcpyDeviceToHost);
+}
+
+// Device -> Device, element type f32.
+int32_t cuda_memcpy_d2d_f32(int64_t dst_device, int64_t src_device, int64_t n_elements) {
+  return (int32_t)cudaMemcpy((void *)(intptr_t)dst_device, (const void *)(intptr_t)src_device,
+                              (size_t)n_elements * sizeof(float),
+                              cudaMemcpyDeviceToDevice);
+}
+
 // ---- Streams --------------------------------------------------------------
 
 int32_t cuda_stream_create(int64_t *out_stream) {

@@ -15,7 +15,7 @@
 - [x] `cuda_device_count`, `cuda_set_device`
 - [x] `cuda_device_synchronize`, `cuda_get_last_error`, `cuda_error_string`
 
-### Memory management (12 functions)
+### Memory management (15 functions)
 - [x] `cuda_malloc`, `cuda_free`, `cuda_memset`
 - [x] `cuda_malloc_async`, `cuda_free_async` — stream-ordered
       allocation, the current (CUDA 11.2+, standard by 2026)
@@ -33,6 +33,14 @@
       section)
 - [x] `cuda_memcpy_{h2d,d2h,d2d}_i64` (3 functions)
 - [x] `cuda_memcpy_{h2d,d2h,d2d}_f64` (3 functions)
+- [x] `cuda_memcpy_{h2d,d2h,d2d}_f32` (3 functions) — added 2026-08-20,
+      closing the gap flagged just below in "Future work" the same
+      day: `f32` is the dtype most GPU-accelerated ML workloads
+      (TensorRT tensors very much included) actually use, and there
+      was previously no way to move real typed data for one across
+      this boundary (`cuda_malloc`/`cuda_memset` alone are byte-count
+      based and dtype-agnostic, so they already worked, but a typed
+      copy didn't)
 
 ### Streams (3 functions)
 - [x] `cuda_stream_create`, `cuda_stream_destroy`, `cuda_stream_synchronize`
@@ -60,7 +68,7 @@
 - [x] `cuda_check` — turns an error code into `""` (success) or
       `cuda_error_string`'s message
 
-**Total: 33 vāṇी-facing functions across 6 categories.**
+**Total: 36 vāṇी-facing functions across 6 categories.**
 
 ### Validation performed
 - [x] Every declaration in `src/lib.vani` passes `vanic check`
@@ -125,17 +133,3 @@ and didn't seem to justify a generic-tool change yet.
       naive one is a bottleneck
 - [ ] `cudaMemcpyAsync`/stream-attached memcpy variants, if a real
       workload needs overlap between transfer and compute
-- [ ] **`f32` typed memcpy helpers** (`cuda_memcpy_{h2d,d2h,d2d}_f32`)
-      -- found 2026-08-20 while writing the real-hardware testing
-      guide (`~/vani_gpu_hardware_testing_guide.md`, private): this
-      package only ships `i64`/`f64` typed copy helpers, but
-      GPU-accelerated ML workloads (TensorRT models very much
-      included) overwhelmingly use `f32` tensors, not `f64`. Right now
-      there's no way to copy real typed `f32` data across the FFI
-      boundary through this package's own helpers -- `cuda_malloc`/
-      `cuda_memset` still work fine (byte-count based, dtype-agnostic),
-      but populating a `Vec<f32>`'s worth of real data host<->device
-      needs this gap closed first. Directly blocks a *numerically
-      meaningful* combined vani-cuda + vani-tensorrt example; the
-      current one can only test that the pipeline doesn't crash, not
-      that inference produces correct output.

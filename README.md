@@ -91,7 +91,7 @@ vāṇी cannot emit code for itself.
 | Category | Functions |
 |---|---|
 | Device management | `cuda_device_count`, `cuda_set_device`, `cuda_device_synchronize`, `cuda_get_last_error`, `cuda_error_string` |
-| Memory | `cuda_malloc`, `cuda_free`, `cuda_malloc_async`, `cuda_free_async`, `cuda_supports_async_alloc`, `cuda_memset`, `cuda_memcpy_{h2d,d2h,d2d}_{i64,f64}` |
+| Memory | `cuda_malloc`, `cuda_free`, `cuda_malloc_async`, `cuda_free_async`, `cuda_supports_async_alloc`, `cuda_memset`, `cuda_memcpy_{h2d,d2h,d2d}_{i64,f32,f64}` |
 | Streams | `cuda_stream_create`, `cuda_stream_destroy`, `cuda_stream_synchronize` |
 | Events | `cuda_event_create`, `cuda_event_destroy`, `cuda_event_record`, `cuda_event_synchronize`, `cuda_event_elapsed_time` |
 | Generic kernel launch | `cuda_launch_kernel` (wraps `cudaLaunchKernel`, not the `<<<...>>>` CUDA C++ syntax) |
