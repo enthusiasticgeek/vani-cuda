@@ -15,13 +15,22 @@
 - [x] `cuda_device_count`, `cuda_set_device`
 - [x] `cuda_device_synchronize`, `cuda_get_last_error`, `cuda_error_string`
 
-### Memory management (11 functions)
+### Memory management (12 functions)
 - [x] `cuda_malloc`, `cuda_free`, `cuda_memset`
 - [x] `cuda_malloc_async`, `cuda_free_async` — stream-ordered
       allocation, the current (CUDA 11.2+, standard by 2026)
       recommended pattern for hot-loop/pipeline allocation; added
       2026-08-20 per explicit "no backward compatibility, target
       2026+" direction
+- [x] `cuda_supports_async_alloc` — added 2026-08-20: `cuda_malloc_async`/
+      `cuda_free_async` now check this same capability internally and
+      transparently fall back to `cuda_malloc`/`cuda_free` on hardware
+      that doesn't support stream-ordered memory pools, rather than
+      failing outright -- a real runtime hardware-capability check
+      (`cudaDeviceGetAttribute`), not a version guess, and the one
+      deliberate exception to this package's otherwise-strict "no
+      compatibility layer" stance (see README's "Target generation"
+      section)
 - [x] `cuda_memcpy_{h2d,d2h,d2d}_i64` (3 functions)
 - [x] `cuda_memcpy_{h2d,d2h,d2d}_f64` (3 functions)
 
@@ -51,7 +60,7 @@
 - [x] `cuda_check` — turns an error code into `""` (success) or
       `cuda_error_string`'s message
 
-**Total: 32 vāṇी-facing functions across 6 categories.**
+**Total: 33 vāṇी-facing functions across 6 categories.**
 
 ### Validation performed
 - [x] Every declaration in `src/lib.vani` passes `vanic check`

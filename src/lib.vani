@@ -50,14 +50,33 @@ extern "C" fn cuda_malloc(out_ptr: mut ref i64, size_bytes: i64) -> i32;
 // Frees a device allocation returned by cuda_malloc.
 extern "C" fn cuda_free(ptr: i64) -> i32;
 
+// 1 if the current device (cuda_set_device's target, or the default)
+// supports the stream-ordered memory pool feature
+// cuda_malloc_async/cuda_free_async prefer; 0 if not. A real hardware/
+// driver capability query (cudaDeviceGetAttribute), not a version
+// guess -- exposed so a caller can make its own batching/performance
+// decisions without needing to attempt an allocation first. You don't
+// need to call this before cuda_malloc_async/cuda_free_async
+// themselves -- they check the same thing internally and fall back
+// automatically (see their own doc comment below).
+extern "C" fn cuda_supports_async_alloc() -> i32;
+
 // Stream-ordered allocation -- the current (CUDA 11.2+, standard by
 // 2026) recommended pattern over plain cuda_malloc/cuda_free for any
 // allocation inside a hot loop or pipeline: allocation/free become
 // ordinary stream operations, pooled and reused by the driver instead
 // of round-tripping through the OS allocator on every call. `stream`
-// of 0 uses the default stream. Requires a GPU + driver supporting
-// the stream-ordered memory pool feature -- see README.md's "Target
-// generation, no backward compatibility" section.
+// of 0 uses the default stream.
+//
+// AUTOMATIC HARDWARE FALLBACK: not every GPU/driver supports the
+// stream-ordered memory pool feature this needs. Rather than failing
+// on older hardware, these two functions check the GPU's capability
+// at call time and transparently use plain cuda_malloc/cuda_free
+// instead when unsupported -- you always get a valid, correctly-
+// freeable pointer either way, just without the pooling performance
+// benefit on hardware that can't provide it. No action needed on your
+// part; call cuda_supports_async_alloc() first only if you want to
+// know in advance which path a given call will take.
 extern "C" fn cuda_malloc_async(out_ptr: mut ref i64, size_bytes: i64, stream: i64) -> i32;
 extern "C" fn cuda_free_async(ptr: i64, stream: i64) -> i32;
 

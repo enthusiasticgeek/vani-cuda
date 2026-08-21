@@ -74,25 +74,76 @@ int32_t cuda_free(int64_t ptr) {
   return (int32_t)cudaFree((void *)(intptr_t)ptr);
 }
 
+// Returns 1 if the CURRENT device (cudaGetDevice) supports the
+// stream-ordered memory pool feature cuda_malloc_async/
+// cuda_free_async need, 0 if not (or if the query itself failed --
+// treated as "not supported" so callers default to the always-safe
+// path). This is a genuine hardware/driver capability query
+// (cudaDeviceGetAttribute), not a version guess -- it's what
+// cuda_malloc_async/cuda_free_async themselves check internally to
+// decide whether to actually use the pool allocator or transparently
+// fall back to plain cudaMalloc/cudaFree. Exposed separately so a
+// caller can make its own batching/performance decisions without
+// needing to attempt an allocation first.
+int32_t cuda_supports_async_alloc(void) {
+  int device = 0;
+  if (cudaGetDevice(&device) != cudaSuccess) {
+    return 0;
+  }
+  int supported = 0;
+  if (cudaDeviceGetAttribute(&supported, cudaDevAttrMemoryPoolsSupported, device) != cudaSuccess) {
+    return 0;
+  }
+  return supported ? 1 : 0;
+}
+
 // Stream-ordered allocation -- the current (CUDA 11.2+, standard by
 // 2026) recommended pattern over plain cuda_malloc/cuda_free for any
 // allocation inside a hot loop or pipeline: allocation/free become
 // ordinary stream operations (like a kernel launch or memcpy),
 // pooled and reused by the driver instead of round-tripping through
-// the OS allocator on every call. `stream` of 0 uses the default
-// stream. Requires a GPU + driver that supports the stream-ordered
-// memory pool feature (see README.md's "Target generation" note --
-// older GPUs/drivers may not support this and will fail at the call
-// site, not silently fall back to synchronous allocation).
+// the OS allocator on every call.
+//
+// AUTOMATIC HARDWARE FALLBACK: not every GPU/driver supports the
+// stream-ordered memory pool feature this needs. Rather than failing
+// outright on older hardware, these two functions check
+// cuda_supports_async_alloc()'s same capability query at call time
+// and transparently use plain cudaMalloc/cudaFree instead when
+// unsupported -- the caller always gets a valid, correctly-freeable
+// pointer either way, just without the pooling performance benefit on
+// hardware that can't provide it. `stream` of 0 uses the default
+// stream (ignored on the fallback path, since cudaMalloc/cudaFree
+// aren't stream-ordered).
+//
+// Note this capability check happens on EVERY call (cheap -- a single
+// driver query, no allocation work) rather than being cached, so it
+// stays correct even if a program later calls cuda_set_device to
+// switch to a device with different capabilities.
 int32_t cuda_malloc_async(int64_t *out_ptr, int64_t size_bytes, int64_t stream) {
   void *p = 0;
-  cudaError_t err = cudaMallocAsync(&p, (size_t)size_bytes, (cudaStream_t)(intptr_t)stream);
+  cudaError_t err;
+  if (cuda_supports_async_alloc()) {
+    err = cudaMallocAsync(&p, (size_t)size_bytes, (cudaStream_t)(intptr_t)stream);
+  } else {
+    err = cudaMalloc(&p, (size_t)size_bytes);
+  }
   *out_ptr = (int64_t)(intptr_t)p;
   return (int32_t)err;
 }
 
+// See cuda_malloc_async's comment -- this must use the SAME
+// capability-based dispatch as the allocation call, since
+// cudaFreeAsync only accepts a pointer that actually came from
+// cudaMallocAsync/the pool allocator (freeing a plain cudaMalloc
+// pointer with cudaFreeAsync, or vice versa, is undefined behavior).
+// This works because the capability being queried is a fixed
+// property of the (device, driver) pair, not something that changes
+// between the matching alloc/free call pair in practice.
 int32_t cuda_free_async(int64_t ptr, int64_t stream) {
-  return (int32_t)cudaFreeAsync((void *)(intptr_t)ptr, (cudaStream_t)(intptr_t)stream);
+  if (cuda_supports_async_alloc()) {
+    return (int32_t)cudaFreeAsync((void *)(intptr_t)ptr, (cudaStream_t)(intptr_t)stream);
+  }
+  return (int32_t)cudaFree((void *)(intptr_t)ptr);
 }
 
 int32_t cuda_memset(int64_t ptr, int32_t value, int64_t n_bytes) {

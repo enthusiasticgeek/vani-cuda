@@ -15,20 +15,32 @@ compatibility shims for legacy behavior. Concretely:
   (`cuda_malloc_async`/`cuda_free_async`, wrapping
   `cudaMallocAsync`/`cudaFreeAsync`), the current recommended pattern
   for any allocation inside a hot loop or pipeline -- not just the
-  older synchronous `cuda_malloc`/`cuda_free`. The async pair requires
-  a GPU and driver that support the stream-ordered memory pool feature.
+  older synchronous `cuda_malloc`/`cuda_free`. **This one pair is the
+  single exception to "no compatibility layer" below**: not every
+  GPU/driver supports the stream-ordered memory pool feature it needs,
+  so these two functions check that specific hardware capability at
+  call time (`cuda_supports_async_alloc`, also exposed directly) and
+  transparently fall back to plain `cuda_malloc`/`cuda_free` when
+  unsupported, rather than failing outright -- you always get a valid
+  pointer, just without the pooling benefit on hardware that can't
+  provide it. This is a real runtime capability check against actual
+  hardware, not a version guess.
 - `deserializeCudaEngine`-style plugin-factory-era API shapes,
   `cudaLaunchKernel`'s pre-templated-argument forms, and other
   historical CUDA API wrinkles are not considered at all -- this
   binds today's stable surface as-is.
 
-**Older GPUs may or may not work.** Nothing here deliberately excludes
-older hardware, but nothing was written to specifically support it
-either -- if a function in this package needs a driver/hardware
-feature your GPU or CUDA installation predates, it will fail at the
-call site with whatever error the CUDA Runtime itself returns (check
-`cuda_error_string`), not a friendly "unsupported" message from this
-package. There is no compatibility layer and none is planned.
+**Older GPUs may or may not work, except where noted above.** Nothing
+here deliberately excludes older hardware, but nothing was written to
+specifically support it either -- if a function in this package needs
+a driver/hardware feature your GPU or CUDA installation predates, it
+will fail at the call site with whatever error the CUDA Runtime itself
+returns (check `cuda_error_string`), not a friendly "unsupported"
+message from this package. There is no general compatibility layer
+and none is planned -- `cuda_malloc_async`/`cuda_free_async`'s
+automatic fallback (above) is a narrow, deliberate exception for one
+specific, easily-detectable hardware capability, not a precedent for
+handling every function this way.
 
 ## Hardware verification status — read this first
 
@@ -79,7 +91,7 @@ vāṇी cannot emit code for itself.
 | Category | Functions |
 |---|---|
 | Device management | `cuda_device_count`, `cuda_set_device`, `cuda_device_synchronize`, `cuda_get_last_error`, `cuda_error_string` |
-| Memory | `cuda_malloc`, `cuda_free`, `cuda_malloc_async`, `cuda_free_async`, `cuda_memset`, `cuda_memcpy_{h2d,d2h,d2d}_{i64,f64}` |
+| Memory | `cuda_malloc`, `cuda_free`, `cuda_malloc_async`, `cuda_free_async`, `cuda_supports_async_alloc`, `cuda_memset`, `cuda_memcpy_{h2d,d2h,d2d}_{i64,f64}` |
 | Streams | `cuda_stream_create`, `cuda_stream_destroy`, `cuda_stream_synchronize` |
 | Events | `cuda_event_create`, `cuda_event_destroy`, `cuda_event_record`, `cuda_event_synchronize`, `cuda_event_elapsed_time` |
 | Generic kernel launch | `cuda_launch_kernel` (wraps `cudaLaunchKernel`, not the `<<<...>>>` CUDA C++ syntax) |

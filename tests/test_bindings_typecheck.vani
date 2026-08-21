@@ -49,7 +49,10 @@ fn main() -> i64 {
   let rc6: i32 = cuda_free(dptr);
   print "cuda_free rc:", rc6;
 
-  // Stream-ordered async allocation on the default stream.
+  // Stream-ordered async allocation on the default stream, with
+  // automatic hardware-capability fallback.
+  let supports_async: i32 = cuda_supports_async_alloc();
+  print "cuda_supports_async_alloc:", supports_async;
   let dptr_async: i64 = 0;
   let rc6a: i32 = cuda_malloc_async(mut ref dptr_async, 24, 0);
   let rc6b: i32 = cuda_free_async(dptr_async, 0);
