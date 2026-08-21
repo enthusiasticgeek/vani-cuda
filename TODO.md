@@ -125,3 +125,17 @@ and didn't seem to justify a generic-tool change yet.
       naive one is a bottleneck
 - [ ] `cudaMemcpyAsync`/stream-attached memcpy variants, if a real
       workload needs overlap between transfer and compute
+- [ ] **`f32` typed memcpy helpers** (`cuda_memcpy_{h2d,d2h,d2d}_f32`)
+      -- found 2026-08-20 while writing the real-hardware testing
+      guide (`~/vani_gpu_hardware_testing_guide.md`, private): this
+      package only ships `i64`/`f64` typed copy helpers, but
+      GPU-accelerated ML workloads (TensorRT models very much
+      included) overwhelmingly use `f32` tensors, not `f64`. Right now
+      there's no way to copy real typed `f32` data across the FFI
+      boundary through this package's own helpers -- `cuda_malloc`/
+      `cuda_memset` still work fine (byte-count based, dtype-agnostic),
+      but populating a `Vec<f32>`'s worth of real data host<->device
+      needs this gap closed first. Directly blocks a *numerically
+      meaningful* combined vani-cuda + vani-tensorrt example; the
+      current one can only test that the pipeline doesn't crash, not
+      that inference produces correct output.
