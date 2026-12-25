@@ -1,5 +1,13 @@
 # vani-cuda
 
+> **Caveat: not yet validated on a real accelerator.** These bindings
+> type-check, and the generated code references every shim symbol by its
+> exact name, but none of them has been run on an actual NVIDIA GPU with the
+> CUDA Toolkit runtime. Treat this package as unverified until it is. Before
+> relying on it, run the examples and your own workload on real hardware and
+> compare results against a reference (the vendor's samples, or the same
+> computation on the CPU). Reports from real-hardware runs are welcome.
+
 Host-side CUDA Runtime API bindings for the
 [vāṇी compiler](https://github.com/enthusiasticgeek/vani-compiler), via
 `extern "C"` FFI. Allocate device memory, copy data to/from the GPU,
