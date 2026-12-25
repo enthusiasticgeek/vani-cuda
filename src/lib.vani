@@ -173,6 +173,7 @@ extern "C" fn vc_launch_matmul_naive(a: i64, b: i64, c: i64, m: i64, k: i64, n: 
 // wrapper -- turn any of the i32 codes above into a message, or "" on
 // success, so a caller doesn't have to remember cuda_error_string's
 // exact name at every call site.
+#[bounded_stack(bytes = 84)]
 fn cuda_check(err: i32) -> OwnedStr {
   if err == 0 {
     return "" + "";
